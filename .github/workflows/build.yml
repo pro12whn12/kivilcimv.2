@@ -1,0 +1,73 @@
+name: Build Kivilcim APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
+
+      - name: Paketleri yükle
+        run: npm install
+
+      - name: Android projesi yoksa oluştur ve eşitle
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Android izinlerini ekle (İnternet, Mikrofon, Kamera, Bildirim)
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          node -e '
+            const fs = require("fs");
+            let m = fs.readFileSync(process.argv[1], "utf8");
+            const perms = [
+              "android.permission.INTERNET",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.CAMERA",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.SCHEDULE_EXACT_ALARM"
+            ];
+            const add = perms
+              .filter(p => !m.includes(p))
+              .map(p => `    <uses-permission android:name="${p}" />`)
+              .join("\n");
+            if (add) {
+              m = m.replace("<application", add + "\n    <application");
+              fs.writeFileSync(process.argv[1], m);
+            }
+          ' "$MANIFEST"
+
+      - name: Debug APK derle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK paketini yükle (kivilcim-apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kivilcim-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
