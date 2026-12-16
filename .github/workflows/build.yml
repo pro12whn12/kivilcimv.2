@@ -37,6 +37,18 @@ jobs:
 
       - name: Android projesi yoksa oluştur ve eşitle
         run: |
+          node -e '
+            const fs = require("fs");
+            const bad = fs.readdirSync(".").find(n => n.replace(/\u200B/g, "") === "www" && n !== "www");
+            if (bad) {
+              if (fs.existsSync("www")) {
+                for (const f of fs.readdirSync(bad)) fs.renameSync(`${bad}/${f}`, `www/${f}`);
+                fs.rmSync(bad, { recursive: true, force: true });
+              } else {
+                fs.renameSync(bad, "www");
+              }
+            }
+          '
           if [ ! -d "android" ]; then
             npx cap add android
           fi
